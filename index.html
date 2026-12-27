@@ -69,6 +69,7 @@ textarea{width:100%;height:220px;font:inherit;background:var(--soft);color:var(-
 <header><div class="in">
 <div class="top"><h1>বাড়ির হিসাব খাতা</h1><div class="step"><button data-a="mon" data-v="-1" aria-label="আগের মাস">‹</button><b id="mname"></b><button data-a="mon" data-v="1" id="mnext" aria-label="পরের মাস">›</button></div></div>
 <div class="big" id="tot">৳ …</div><div id="totl">এই মাসে মোট হাতে এসেছে</div>
+<p id="net" role="status" hidden style="margin:8px 0 0">অনলাইনের সাথে এখনো মেলেনি। যা লিখছেন ফোনে জমা থাকছে, সংযোগ পেলে উঠে যাবে।</p>
 <dl class="figs" id="figs"></dl></div></header>
 <nav><div class="in" id="nav" role="tablist"></div></nav>
 <main class="in" id="main"><p>খাতা খোলা হচ্ছে…</p></main>
@@ -301,13 +302,16 @@ async function extra(a){
 /* ---- শুরু ---- */
 let auth=null;const stop=(t,l=false)=>{msg=t;login=l;ready=false;paint()};
 const view=new URLSearchParams(location.search).get('b');
+const wait={},seen={};let nt=0;
+function net(){if(!Object.values(wait).some(Boolean)){clearTimeout(nt);nt=0;$('net').hidden=true}else if(!nt)nt=setTimeout(()=>$('net').hidden=false,5000)}
 function subscribe(){edit=!view;const h=location.hash.slice(1);S.tab=TABS[h]?h:edit?'daily':'report';msg='';login=false;paint();
   const got=new Set,late=setTimeout(()=>{if(!ready){msg='খাতা খুলতে দেরি হচ্ছে। ইন্টারনেট দেখুন।';paint()}},10000);
   const bad=e=>{console.error(e);clearTimeout(late);stop(view?'এই লিঙ্কটা এখন বন্ধ আছে।':'এই Google অ্যাকাউন্ট দিয়ে এই খাতা খোলা যায় না।',!view)};
-  // আগে একবার খোলা হয়ে থাকলে ইন্টারনেট ছাড়াও ফোনের কপি থেকে খোলে
+  // আগে একবার পুরো খোলা হয়ে থাকলে ফোনের কপি থেকে সাথে সাথে খোলে, পরে অনলাইনের সাথে মেলে
   const known=localStorage.getItem('hk-seen')===book;
-  const sub=(n,f)=>F.onSnapshot(F.collection(db,'books/'+book+'/'+n),s=>{f(s.docs.map(x=>({...x.data(),id:x.id})));if(!s.metadata.fromCache||(known&&!navigator.onLine))got.add(n);
-    if(got.size===5&&!ready){ready=true;clearTimeout(late);localStorage.setItem('hk-seen',book)}paint()},bad);
+  const sub=(n,f)=>F.onSnapshot(F.collection(db,'books/'+book+'/'+n),{includeMetadataChanges:true},s=>{ /* metadata ছাড়া দ্বিতীয়বার খুললে "মিলে গেছে" খবরটা আসে না */
+    wait[n]=s.metadata.fromCache||s.metadata.hasPendingWrites;net();if(s.docChanges().length||!seen[n]){seen[n]=1;f(s.docs.map(x=>({...x.data(),id:x.id})))}const was=ready;if(!s.metadata.fromCache||known)got.add(n);
+    if(got.size===5&&!ready){ready=true;clearTimeout(late);localStorage.setItem('hk-seen',book)}if(!was||s.docChanges().length)paint()},bad);
   const by=(a,b)=>(a.ord||0)-(b.ord||0);
   sub('sources',L=>src=L.sort(by));sub('entries',L=>ent=Object.fromEntries(L.map(e=>[e.id,e])));sub('expenses',L=>cost=L.filter(c=>typeof c.d==='string'));
   sub('meters',L=>mets=L.sort(by));sub('readings',L=>rd=Object.fromEntries(L.map(e=>[e.id,e])));
