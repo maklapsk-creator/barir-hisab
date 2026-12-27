@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // OWNER_EMAIL-এর জায়গায় মালিকের Gmail বসবে (শুধু Firebase Console-এ, এই ফাইলে না)
+    function owner() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == 'OWNER_EMAIL';
+    }
+    match /books/{b} {
+      allow read, write: if owner();
+      match /{c}/{d} {
+        allow read: if owner() || get(/databases/$(db)/documents/books/$(b)).data.share == true;
+        allow write: if owner();
+      }
+    }
+  }
+}
