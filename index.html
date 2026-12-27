@@ -107,7 +107,8 @@ const srcs=m=>src.filter(s=>live(s,m)||ent[m+'_'+s.id]||before(s,m).length||late
 function one(s,m){const e=E(m,s.id),r={due:0,rent:0,daily:0,old:lateGot(s.id,m),late:addUp(e.late)};
   if(s.mode==='daily'){for(const v of Object.values(e.days||{}))r.daily+=v||0}
   else{r.due=live(s,m)?at(s.rates,m):0;r.rent=e.rent||0}
-  r.paid=r.rent+r.late;r.got=r.daily+r.rent+r.old;r.owe=Math.max(0,r.due-r.paid);return r}
+  r.paid=r.rent+r.late;r.got=r.daily+r.rent+r.old;r.left=Math.max(0,r.due-r.paid);r.owe=m<cur()?r.left:0; /* মাস শেষ হলে তবেই বাকি; ভাড়া পরের মাসের শুরুতে পাওয়া যায় */
+  return r}
 function sum(m){const t={got:0,owe:0,cost:0};for(const s of srcs(m)){const r=one(s,m);t.got+=r.got;t.owe+=r.owe}
   for(const c of cost)if(c.d.startsWith(m))t.cost+=c.a;t.net=t.got-t.cost;return t}
 /* মিটার: ভাড়ার হিসাবের সাথে কোনো যোগ নেই */
@@ -160,9 +161,11 @@ function daily(){const L=srcs(S.m).filter(s=>s.mode==='daily');if(!L.length)retu
 function rent(){const L=srcs(S.m).filter(s=>s.mode!=='daily');if(!L.length&&src.some(s=>s.mode!=='daily'))return`<div class="empty">${mName(S.m)} মাসে কোনো বাসা বা দোকানের হিসাব নেই। উপরের ‹ › চেপে অন্য মাসে যান।</div>`;if(!L.length)return none('ফ্যামিলি বাসা আর দোকানগুলো একবার যোগ করলেই প্রতি মাসে এখানে চলে আসবে।');
   return Object.keys(KIND).map(k=>{const X=L.filter(s=>s.kind===k);if(!X.length)return'';return `<section><h2>${KIND[k]}</h2>${X.map(s=>{const r=one(s,S.m),e=E(S.m,s.id),i=esc(s.id);
     const st=(d,g)=>g>=d&&d>0?'<span class="ok">পরিশোধ</span>':d>0?`<span class="due">বাকি ${tk(d-g)}</span>`:'';
-    let h=`<div class="row"><div class="hd"><h3>${esc(s.name)}</h3><b>${tk(r.due)}</b></div><div class="hd" style="margin-top:6px"><span>${!r.due?'এই মাসে ভাড়া নেই':r.paid?'পেয়েছি '+tk(r.paid):'এখনো পাইনি'}</span>${st(r.due,r.paid)}</div>`;const B=before(s,S.m),bw=owed(B);
-    if(edit&&(r.due||r.rent))h+=`<div class="chips">${r.paid<r.due?`<button class="pri" data-a="full" data-k="rent" data-s="${i}" data-v="${r.due-r.late}">পুরো ভাড়া পেয়েছি</button>`:''}<input id="r-${i}" data-c="rent" data-s="${i}" inputmode="decimal" aria-label="${esc(s.name)} কত ভাড়া পেয়েছি" placeholder="কত পেয়েছি" value="${e.rent!=null?bd(e.rent):''}"></div>`;
-    if(bw||r.old)h+=`<div class="old"><div class="hd"><b>আগের বাকি</b>${bw?`<span class="due">${tk(bw)}</span>`:'<span class="ok">সব শোধ</span>'}</div>${bw?`<div class="dim">${span(B)}</div>`:''}${r.old?`<div>এই মাসে আগের বাকি থেকে পেয়েছি ${tk(r.old)}</div>`:''}${edit?`<div class="chips">${bw?`<button data-a="oldall" data-s="${i}" data-v="${bw+r.old}">আগের সব বাকি পেয়েছি</button>`:''}<input id="o-${i}" data-c="old" data-s="${i}" inputmode="decimal" aria-label="${esc(s.name)} আগের বাকি থেকে কত পেয়েছি" placeholder="কত পেয়েছি" value="${r.old?bd(r.old):''}"></div>`:''}</div>`;
+    const B=before(s,S.m),bw=owed(B),mn=MN[+S.m.slice(5)-1],past=S.m<cur();
+    let h=`<div class="row"><div class="hd"><h3>${esc(s.name)}</h3>${bw?`<span class="due">বাকি ${tk(bw)}</span>`:r.old?'<span class="ok">আগের সব শোধ</span>':''}</div>`;
+    if(bw||r.old)h+=`<div class="old">${bw?`<b>${span(B)}</b>`:''}${r.old?`<div>${mn} মাসে বাকি ভাড়া পেয়েছি ${tk(r.old)}</div>`:''}${edit?`<div class="chips">${bw?`<button class="pri" data-a="oldall" data-s="${i}" data-v="${bw+r.old}">${B.length===1?MN[+B[0].m.slice(5)-1]+' মাসের ভাড়া পেয়েছি':'সব বাকি পেয়েছি'}</button>`:''}<input id="o-${i}" data-c="old" data-s="${i}" inputmode="decimal" aria-label="${esc(s.name)} বাকি থেকে কত পেয়েছি" placeholder="কত পেয়েছি" value="${r.old?bd(r.old):''}"></div>`:''}</div>`;
+    if(r.due||r.rent)h+=`<div class="hd" style="margin-top:12px"><span>${mn} মাসের ভাড়া ${tk(r.due)}${r.paid?', পেয়েছি '+tk(r.paid):''}</span>${past?st(r.due,r.paid):r.left?'<span class="dim">মাস চলছে</span>':'<span class="ok">পরিশোধ</span>'}</div>${!past&&r.left?`<div class="dim">${mName(addM(S.m,1))} শুরু হলে বাকি দেখাবে</div>`:''}`;
+    if(edit&&(r.due||r.rent))h+=`<div class="chips">${r.left?`<button data-a="full" data-k="rent" data-s="${i}" data-v="${r.due-r.late}">${past?mn+' মাসেই পেয়েছিলাম':'অগ্রিম পেয়েছি'}</button>`:''}<input id="r-${i}" data-c="rent" data-s="${i}" inputmode="decimal" aria-label="${esc(s.name)} ${mn} মাসের ভাড়া কত পেয়েছি" placeholder="${past?'কত পেয়েছিলাম':'অগ্রিম কত'}" value="${e.rent!=null?bd(e.rent):''}"></div>`;
     return h+'</div>'}).join('')}</section>`}).join('')}
 function billTxt(r){if(r.cur!=null&&r.prev==null)return'<span class="dim">এটা প্রথম রিডিং। পরের মাসের রিডিং লিখলে, বা এখানে আগের রিডিং দিলে, বিল চলে আসবে</span>';if(r.cur==null)return'<span class="dim">এই মাসের রিডিং লিখলেই বিল চলে আসবে</span>';if(r.cur<r.prev)return'<span class="due">রিডিং আগের চেয়ে কম, আবার দেখুন</span>';if(!r.rate)return`${bn(r.cur)} − ${bn(r.prev)} = ${bn(r.cur-r.prev)} কিলোওয়াট। <span class="due">১ কিলোওয়াট কত টাকা লিখুন</span>`;
   return `${bn(r.cur)} − ${bn(r.prev)} = ${bn(r.cur-r.prev)} কিলোওয়াট × ${tk(r.rate)}<b>${tk(Math.round((r.cur-r.prev)*r.rate))}</b>`}
@@ -185,7 +188,7 @@ function report(){const y=S.m.slice(0,4),ms=Array.from({length:12},(_,i)=>y+'-'+
   const L=srcs(S.m).map(s=>({s,r:one(s,S.m)})),lx=Math.max(1,...L.map(o=>o.r.got));
   const Y=src.map(s=>({s,g:ms.reduce((a,m)=>a+one(s,m).got,0)})).filter(o=>o.g).sort((a,b)=>b.g-a.g),yx=Math.max(1,...Y.map(o=>o.g));
   const A=arrears(S.m>cur()?S.m:cur()),yt=T.reduce((a,t)=>({got:a.got+t.got,cost:a.cost+t.cost}),{got:0,cost:0});
-  return `<section><div class="hd"><h2>${mName(S.m)}: কোথা থেকে কত এলো</h2><button data-a="copy">হিসাব কপি করুন</button></div>${L.map(({s,r})=>line(esc(s.name),r.got,[r.old?`এর মধ্যে আগের বাকি ${tk(r.old)}`:'',r.owe?`<span class="due">এই মাসের বাকি ${tk(r.owe)}</span>`:''].filter(Boolean).join(', '),lx)).join('')}</section>
+  return `<section><div class="hd"><h2>${mName(S.m)}: কোথা থেকে কত এলো</h2><button data-a="copy">হিসাব কপি করুন</button></div>${L.map(({s,r})=>line(esc(s.name),r.got,[r.old?`এর মধ্যে আগের মাসের ভাড়া ${tk(r.old)}`:'',r.owe?`<span class="due">এই মাসের বাকি ${tk(r.owe)}</span>`:''].filter(Boolean).join(', '),lx)).join('')}</section>
   ${A.length?`<section><h2>কার কাছে কত বাকি: ${tk(A.reduce((a,o)=>a+owed(o.L),0))}</h2>${A.map(o=>`<button class="item" data-a="goto" data-v="${S.m>cur()?S.m:cur()}"><span>${esc(o.s.name)}<br><span class="dim">${span(o.L)}</span></span><b class="due">${tk(owed(o.L))}</b></button>`).join('')}</section>`:''}
   <section><h2>${bd(y)} সালে মোট ${tk(yt.got)}</h2><div class="mon dim"><span>মাস</span><span>এসেছে</span><span>খরচ</span><span>থাকল</span></div>${T.map((t,i)=>t.got||t.cost?`<div class="mon"><span>${MN[i]}</span><b>${tk(t.got)}</b><span>${tk(t.cost)}</span><span>${tk(t.net)}</span><div class="bar"><i style="width:${t.got/mx*100}%"></i></div></div>`:'').join('')}<div class="mon tot"><span>পুরো বছর</span><span>${tk(yt.got)}</span><span>${tk(yt.cost)}</span><span>${tk(yt.got-yt.cost)}</span></div></section>
   ${Y.length?`<section><h2>${bd(y)} সালে কোনটা থেকে কত</h2>${Y.map(o=>line(esc(o.s.name),o.g,KIND[o.s.kind],yx)).join('')}</section>`:''}`}
@@ -201,7 +204,7 @@ function open(kind,id,vals){dl={kind,id};const D=$('dlg');
     D.innerHTML=`<form id="f"><h2>${id?'বদলান':'নতুন যোগ করুন'}</h2>${fld('fn','নাম',s.name,'required maxlength="60" placeholder="যেমন: ২য় তলা, রহিমের দোকান" autocomplete="off"')}
     <div class="g"><label class="lab">ধরন<select id="fk">${opts(KIND,s.kind)}</select></label><label class="lab">ভাড়া কখন পাই<select id="fm" ${id?'disabled':''}>${opts({monthly:'মাসে মাসে',daily:'প্রতিদিন'},s.mode)}</select></label></div>
     <div id="fd" class="g">${fld('fq','দৈনিক ভাড়া (কয়েকটা হলে কমা দিন)',bd((s.quick||[]).join(', ')),'placeholder="৪০০, ৫০০"')}</div>
-    <div id="fmo"><div class="g">${fld('fa','মাসিক ভাড়া',s.rates?bd(at(s.rates,cur())):'')}</div>    <div class="g"><label class="lab">${id?'খাতায় তোলার সময় ':''}কোন মাস পর্যন্ত ভাড়া শোধ ছিল<select id="fp">${months(id?addM(s.start,-1):addM(cur(),-1)>'2026-12'?addM(cur(),-1):'2026-12')}</select></label></div><p id="fh" class="dim" role="status" style="margin:8px 0 0"></p>
+    <div id="fmo"><div class="g">${fld('fa','মাসিক ভাড়া',s.rates?bd(at(s.rates,cur())):'')}</div>    <div class="g"><label class="lab">${id?'খাতায় তোলার সময় ':''}কোন মাস পর্যন্ত ভাড়া শোধ ছিল<select id="fp">${months(id?addM(s.start,-1):addM(cur(),-1))}</select></label></div><p id="fh" class="dim" role="status" style="margin:8px 0 0"></p>
     ${id?`<div class="g"><label class="lab">ভাড়া বদলালে কোন মাস থেকে<select id="ff">${months(cur())}</select></label></div>`:''}</div>
     <div class="g"><label class="lab" id="fsl">কোন মাস থেকে হিসাব শুরু<select id="fs">${months(s.start)}</select></label>${id?`<label class="lab">শেষ মাস (ছেড়ে দিলে)<select id="fe">${months(s.end,'চলছে')}</select></label>`:''}</div>
     <p class="due" id="ferr" role="alert" hidden></p><div class="chips"><button class="pri">সেভ করুন</button><button type="button" data-a="close">বাতিল</button>${id&&!Object.values(ent).some(e=>e.s===id)?'<button type="button" data-a="delsrc">মুছে ফেলুন</button>':''}</div></form>`}
@@ -213,8 +216,8 @@ function open(kind,id,vals){dl={kind,id};const D=$('dlg');
   if(vals)for(const[k,v]of vals){const e=$(k);if(e)e.type==='checkbox'?e.checked=v:e.value=v}
   tog();if(!D.open)D.showModal()}
 function tog(){if(!$('fm'))return;const d=$('fm').value==='daily';$('fd').hidden=!d;$('fmo').hidden=d;$('fsl').hidden=!d;
-  const a=addM($('fp').value,1),e=$('fe')?.value,z=e&&e<cur()?e:cur(),n=gap(a,z),v=num($('fa').value);
-  $('fh').textContent=n>0?`${mName(a)} থেকে ${bn(n)} মাস বাকি ধরা হবে${v?', মোট '+tk(n*v):''}${dl.id?' (এর মধ্যে যা পেয়েছেন বাদ যাবে)':''}।`:`বাকি নেই, হিসাব শুরু ${mName(a)} থেকে।`}
+  const a=addM($('fp').value,1),e=$('fe')?.value,y=addM(cur(),-1),z=e&&e<y?e:y,n=gap(a,z),v=num($('fa').value);
+  $('fh').textContent=n>0?`${mName(a)} থেকে ${bn(n)} মাস বাকি ধরা হবে${v?', মোট '+tk(n*v):''}${dl.id?' (এর মধ্যে যা পেয়েছেন বাদ যাবে)':''}।`:`এখন কোনো বাকি নেই। ${mName(a)} মাসের ভাড়া বাকি দেখাবে ${mName(addM(a,1))} শুরু হলে।`}
 const err=t=>{$('ferr').textContent=t;$('ferr').hidden=false};
 function hist(h,a,f,start){h=(h||[]).map(x=>({f:x.f,a:x.a}));if(!h.length)return[{f:start,a}];if(at(h,f)===a)return h;return[...h.filter(x=>x.f<f),{f,a}]}
 function submit(){const V=i=>$(i)?.value.trim();
@@ -278,7 +281,7 @@ function down1(name,txt,type){const a=document.createElement('a');a.href=URL.cre
 const strip=L=>Object.fromEntries(L.map(({id,...o})=>[id,o]));
 const dump=()=>({app:'barir-hisab',v:1,at:new Date().toISOString(),sources:strip(src),entries:strip(Object.values(ent)),expenses:strip(cost),meters:strip(mets),readings:strip(Object.values(rd))});
 function csv(){const R=[['তারিখ/মাস','ধরন','নাম','টাকা','আগের রিডিং','রিডিং','কিলোওয়াট','রেট']],N=id=>src.find(s=>s.id===id)?.name||id;
-  for(const e of Object.values(ent)){for(const[d,v]of Object.entries(e.days||{}))if(v!=null)R.push([e.m+'-'+d,v?'দৈনিক ভাড়া':'বন্ধ',N(e.s),v]);if(e.rent!=null)R.push([e.m,'মাসিক ভাড়া',N(e.s),e.rent]);for(const[m,v]of Object.entries(e.late||{}))if(v)R.push([m,'আগের বাকি আদায়',N(e.s)+' ('+mName(e.m)+')',v])}
+  for(const e of Object.values(ent)){for(const[d,v]of Object.entries(e.days||{}))if(v!=null)R.push([e.m+'-'+d,v?'দৈনিক ভাড়া':'বন্ধ',N(e.s),v]);if(e.rent!=null)R.push([e.m,'মাসিক ভাড়া',N(e.s),e.rent]);for(const[m,v]of Object.entries(e.late||{}))if(v)R.push([m,'আগের মাসের ভাড়া',N(e.s)+' ('+mName(e.m)+')',v])}
   for(const c of cost)R.push([c.d,'খরচ',(c.n||'')+(c.s?' ('+N(c.s)+')':''),c.a]);
   for(const o of Object.values(rd)){const x=mets.find(x=>x.id===o.s);if(!x||o.cur==null)continue;const r=mread(x,o.m),k=r.prev==null?'':r.cur-r.prev;R.push([o.m,'সাবমিটার (হিসাবের বাইরে)',x.name,k===''?'':Math.round(k*r.rate),r.prev??'',r.cur,k,r.rate||''])}
   const h=R.shift();R.sort((a,b)=>a[0]<b[0]?-1:1);
