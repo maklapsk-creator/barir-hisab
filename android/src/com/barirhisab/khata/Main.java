@@ -50,6 +50,8 @@ public class Main extends Activity {
         if (Arrays.asList("https", "http", "sms", "smsto", "tel", "mailto").contains(k)) view(r.getUrl(), null);
         return true;
       }
+      // ফোনে মেমোরি কমে ভেতরের ব্রাউজার বন্ধ হলে অ্যাপ বন্ধ না হয়ে পাতা নতুন করে খোলে
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
       @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
         if (r.isForMainFrame()) v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:18px sans-serif;text-align:center;padding:30vh 24px 0'><p>ইন্টারনেট পাওয়া যাচ্ছে না।</p><p><a style='background:#b4121f;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none' href='" + BASE + "'>আবার চেষ্টা করুন</a></p>", "text/html", "utf-8", null);
       }
@@ -72,7 +74,8 @@ public class Main extends Activity {
       }
     };
     IntentFilter f = new IntentFilter("com.barirhisab.khata.SENT"); f.addDataScheme("barirsms");
-    if (Build.VERSION.SDK_INT >= 33) registerReceiver(sent, f, RECEIVER_NOT_EXPORTED); else registerReceiver(sent, f, getPackageName() + ".NONE", null);
+    String self = "com.barirhisab.khata.SELF"; // শুধু এই অ্যাপ নিজে খবর পাঠাতে পারে
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(sent, f, self, null, RECEIVER_NOT_EXPORTED); else registerReceiver(sent, f, self, null);
     Remind.schedule(this);
     login(getIntent());
     web.loadUrl(BASE);
